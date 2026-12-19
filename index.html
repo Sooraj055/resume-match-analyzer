@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Match Analyzer — Open-Source ATS &amp; Keyword Matcher</title>
+  <meta name="description" content="Client-side, privacy-first Resume Match Analyzer. Compare your resume against any job description for ATS keyword coverage, skill gaps, and actionable improvements." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">◎</span>
+        <div>
+          <span class="brand-name">Resume Match Analyzer</span>
+          <span class="brand-badge">100% Client-Side · Private</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="preset-group">
+          <label for="presetSelect" class="sr-only">Load sample preset</label>
+          <select id="presetSelect" class="select-input" title="Load a sample resume and job description">
+            <option value="">Load Sample Preset…</option>
+            <option value="frontend">Frontend Engineer</option>
+            <option value="data">Data Analyst</option>
+            <option value="pm">Product Manager</option>
+          </select>
+        </div>
+        <button id="themeToggle" class="btn btn-ghost" type="button" aria-label="Toggle color theme" title="Toggle Light/Dark Theme">
+          <span id="themeIcon">☀️</span>
+        </button>
+        <a href="https://github.com/Sooraj055/resume-match-analyzer" target="_blank" rel="noopener noreferrer" class="btn btn-ghost">
+          GitHub ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="hero">
+      <h1>Check how well your resume matches the job</h1>
+      <p>Paste your resume and target job description below. Everything runs locally in your browser — your data never leaves your device.</p>
+    </section>
+
+    <section class="editor-grid" aria-label="Inputs">
+      <div class="card input-card">
+        <div class="card-header">
+          <div>
+            <h2>Your Resume</h2>
+            <span class="meta-text" id="resumeStats">0 words</span>
+          </div>
+          <div class="card-actions">
+            <label class="btn btn-secondary btn-sm file-label" for="resumeFile">
+              Upload .txt / .md
+              <input type="file" id="resumeFile" accept=".txt,.md,.text" hidden />
+            </label>
+            <button type="button" id="clearResume" class="btn btn-ghost btn-sm">Clear</button>
+          </div>
+        </div>
+        <textarea
+          id="resumeInput"
+          class="text-area"
+          placeholder="Paste your resume text here (experience, skills, education, projects)..."
+          spellcheck="false"
+        ></textarea>
+      </div>
+
+      <div class="card input-card">
+        <div class="card-header">
+          <div>
+            <h2>Job Description</h2>
+            <span class="meta-text" id="jdStats">0 words</span>
+          </div>
+          <div class="card-actions">
+            <button type="button" id="clearJd" class="btn btn-ghost btn-sm">Clear</button>
+          </div>
+        </div>
+        <textarea
+          id="jdInput"
+          class="text-area"
+          placeholder="Paste the target job description here (requirements, responsibilities, preferred skills)..."
+          spellcheck="false"
+        ></textarea>
+      </div>
+    </section>
+
+    <div class="analyze-bar">
+      <button id="analyzeBtn" class="btn btn-primary btn-lg" type="button">
+        Analyze Match
+      </button>
+      <button id="exportBtn" class="btn btn-secondary btn-lg" type="button" disabled>
+        Export Report (.md)
+      </button>
+    </div>
+
+    <section id="resultsSection" class="results-section hidden" aria-live="polite">
+      <div class="results-top-grid">
+        <div class="card score-card">
+          <h2>Overall Match Score</h2>
+          <div class="gauge-wrap">
+            <svg class="gauge" viewBox="0 0 160 160" aria-hidden="true">
+              <circle class="gauge-bg" cx="80" cy="80" r="66" />
+              <circle class="gauge-fill" id="gaugeFill" cx="80" cy="80" r="66" />
+            </svg>
+            <div class="gauge-center">
+              <span id="scoreValue" class="score-number">0%</span>
+              <span id="scoreLabel" class="score-label">—</span>
+            </div>
+          </div>
+          <p id="scoreSummary" class="score-summary"></p>
+        </div>
+
+        <div class="card breakdown-card">
+          <h2>Score Breakdown</h2>
+          <div class="metric-list" id="breakdownList"></div>
+        </div>
+      </div>
+
+      <div class="keywords-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>Matched Keywords</h2>
+            <span class="pill pill-success" id="matchedCount">0</span>
+          </div>
+          <div id="matchedKeywords" class="tag-cloud"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Missing Keywords</h2>
+            <span class="pill pill-warn" id="missingCount">0</span>
+          </div>
+          <div id="missingKeywords" class="tag-cloud"></div>
+        </div>
+      </div>
+
+      <div class="results-bottom-grid">
+        <div class="card">
+          <h2>ATS Readiness Checklist</h2>
+          <ul id="atsChecklist" class="checklist"></ul>
+        </div>
+
+        <div class="card">
+          <h2>Actionable Recommendations</h2>
+          <ul id="recommendationsList" class="recommendations"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Built with vanilla HTML, CSS &amp; JavaScript · MIT License</span>
+      <span>Runs 100% offline in your browser</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
