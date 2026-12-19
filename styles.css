@@ -298,6 +298,69 @@ body {
   flex-wrap: wrap;
 }
 
+/* Custom Weights Panel */
+.weights-panel {
+  margin-top: 18px;
+  padding: 14px 20px;
+}
+
+.weights-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  list-style: none;
+  flex-wrap: wrap;
+}
+
+.weights-summary::-webkit-details-marker {
+  display: none;
+}
+
+.weights-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.weight-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.weight-control strong {
+  color: var(--text);
+}
+
+.weight-control input[type="range"] {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.weights-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 860px) {
+  .weights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Results */
 .hidden {
   display: none;

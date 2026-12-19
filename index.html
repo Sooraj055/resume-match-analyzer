@@ -55,8 +55,8 @@
           </div>
           <div class="card-actions">
             <label class="btn btn-secondary btn-sm file-label" for="resumeFile">
-              Upload .txt / .md
-              <input type="file" id="resumeFile" accept=".txt,.md,.text" hidden />
+              Upload .pdf / .txt / .md
+              <input type="file" id="resumeFile" accept=".pdf,.txt,.md,.text" hidden />
             </label>
             <button type="button" id="clearResume" class="btn btn-ghost btn-sm">Clear</button>
           </div>
@@ -87,6 +87,35 @@
         ></textarea>
       </div>
     </section>
+
+    <details class="card weights-panel">
+      <summary class="weights-summary">
+        <span>Customize Scoring Weights</span>
+        <span class="meta-text" id="weightsSummaryText">50% Keywords · 25% Context · 15% ATS · 10% Impact</span>
+      </summary>
+      <div class="weights-grid">
+        <label class="weight-control">
+          <span>Keyword Coverage: <strong id="wKeywordVal">50</strong>%</span>
+          <input type="range" id="wKeyword" min="0" max="100" value="50" />
+        </label>
+        <label class="weight-control">
+          <span>Contextual Relevance: <strong id="wContextVal">25</strong>%</span>
+          <input type="range" id="wContext" min="0" max="100" value="25" />
+        </label>
+        <label class="weight-control">
+          <span>ATS Readiness: <strong id="wAtsVal">15</strong>%</span>
+          <input type="range" id="wAts" min="0" max="100" value="15" />
+        </label>
+        <label class="weight-control">
+          <span>Action Verbs &amp; Impact: <strong id="wImpactVal">10</strong>%</span>
+          <input type="range" id="wImpact" min="0" max="100" value="10" />
+        </label>
+      </div>
+      <div class="weights-footer">
+        <span class="meta-text">Weights are automatically normalized to 100% during scoring.</span>
+        <button type="button" id="resetWeightsBtn" class="btn btn-ghost btn-sm">Reset Defaults</button>
+      </div>
+    </details>
 
     <div class="analyze-bar">
       <button id="analyzeBtn" class="btn btn-primary btn-lg" type="button">
@@ -159,6 +188,7 @@
     </div>
   </footer>
 
+  <script src="analyzer.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

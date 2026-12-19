@@ -7,11 +7,8 @@ A fast, privacy-first, 100% client-side **Resume Match Analyzer** that compares 
 ## Features
 
 - **100% Client-Side & Private:** Runs entirely in your browser — your resume and job descriptions are never uploaded to any server.
-- **Weighted Match Scoring (0–100%):**
-  - **Keyword & Skill Coverage (50%):** Extracts high-signal unigrams and multi-word technical/domain skills from the job description.
-  - **Contextual Relevance (25%):** Computes cosine similarity across resume and job description vocabulary.
-  - **ATS Readiness (15%):** Checks contact info, standard section headings, quantified metrics, strong action verbs, and word count.
-  - **Action Verbs & Impact (10%):** Evaluates measurable achievements and impact language.
+- **PDF, TXT & Markdown Upload:** Upload `.pdf` resumes (parsed client-side via PDF.js) as well as `.txt` and `.md` files, or paste text directly.
+- **Customizable Scoring Weights:** Tune how much Keyword Coverage, Contextual Relevance, ATS Readiness, and Action Verbs & Impact contribute to your overall score.
 - **Matched vs. Missing Keywords:** Clearly highlights what is already covered and what is missing.
 - **1-Click Sample Presets:** Test immediately with built-in Frontend Engineer, Data Analyst, and Product Manager examples.
 - **Markdown Report Export:** Download your analysis as `resume-match-report.md`.
@@ -19,7 +16,7 @@ A fast, privacy-first, 100% client-side **Resume Match Analyzer** that compares 
 
 ## Quick Start
 
-Because this project uses zero build tools or external runtime dependencies, you can run it directly:
+Because this project uses zero build tools, you can run it directly:
 
 ```bash
 git clone https://github.com/Sooraj055/resume-match-analyzer.git
@@ -38,15 +35,26 @@ npx serve .
 
 Then visit `http://localhost:8000`.
 
+## Running Tests
+
+Unit tests use Node.js's built-in test runner (Node 20+):
+
+```bash
+node --test
+```
+
 ## Project Structure
 
 ```text
 resume-match-analyzer/
-├── index.html      # Semantic UI layout
-├── styles.css      # Responsive dark/light theme & gauge styling
-├── app.js          # Keyword extraction, cosine similarity, ATS checks & export
-├── LICENSE         # MIT License
-└── README.md       # Documentation
+├── .github/workflows/ci.yml  # GitHub Actions test workflow
+├── tests/analyzer.test.js    # Unit tests for scoring & keyword extraction
+├── analyzer.js               # Core matching, similarity & ATS scoring engine
+├── index.html                # Semantic UI layout
+├── styles.css                # Responsive dark/light theme & gauge styling
+├── app.js                    # UI state, PDF.js parsing & Markdown export
+├── LICENSE                   # MIT License
+└── README.md                 # Documentation
 ```
 
 ## Contributing

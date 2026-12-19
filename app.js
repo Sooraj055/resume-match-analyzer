@@ -1,44 +1,10 @@
 (() => {
   'use strict';
 
-  const STOPWORDS = new Set([
-    'a', 'an', 'the', 'and', 'or', 'but', 'if', 'then', 'else', 'when', 'at', 'by',
-    'for', 'from', 'in', 'into', 'of', 'on', 'to', 'with', 'without', 'as', 'is',
-    'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does',
-    'did', 'will', 'would', 'should', 'could', 'can', 'may', 'might', 'must', 'shall',
-    'this', 'that', 'these', 'those', 'it', 'its', 'they', 'them', 'their', 'we',
-    'our', 'you', 'your', 'i', 'me', 'my', 'he', 'she', 'his', 'her', 'who', 'whom',
-    'which', 'what', 'where', 'why', 'how', 'all', 'any', 'both', 'each', 'few',
-    'more', 'most', 'other', 'some', 'such', 'no', 'nor', 'not', 'only', 'own',
-    'same', 'so', 'than', 'too', 'very', 'just', 'about', 'above', 'after', 'again',
-    'against', 'between', 'during', 'before', 'below', 'under', 'over', 'out', 'up',
-    'down', 'off', 'through', 'until', 'while', 'work', 'working', 'experience',
-    'years', 'year', 'ability', 'strong', 'skills', 'skill', 'team', 'teams',
-    'role', 'position', 'company', 'looking', 'seeking', 'ideal', 'candidate',
-    'required', 'preferred', 'plus', 'including', 'using', 'used', 'well', 'good',
-    'great', 'excellent', 'high', 'new', 'across', 'within', 'ensure', 'build',
-    'building', 'help', 'support', 'join', 'responsible', 'responsibilities',
-    'requirements', 'qualifications', 'bachelor', 'degree', 'etc', 'also', 'need'
-  ]);
-
-  const ACTION_VERBS = [
-    'architected', 'automated', 'built', 'collaborated', 'created', 'decreased',
-    'delivered', 'deployed', 'designed', 'developed', 'drove', 'engineered',
-    'established', 'expanded', 'improved', 'increased', 'launched', 'led',
-    'managed', 'mentored', 'migrated', 'optimized', 'orchestrated', 'reduced',
-    'refactored', 'scaled', 'shipped', 'spearheaded', 'streamlined', 'tested'
-  ];
-
-  const KNOWN_MULTIWORD_SKILLS = [
-    'machine learning', 'deep learning', 'natural language processing', 'data analysis',
-    'data visualization', 'project management', 'product management', 'agile scrum',
-    'ci/cd', 'rest api', 'restful apis', 'graphql', 'unit testing', 'integration testing',
-    'test driven development', 'design systems', 'responsive design', 'web accessibility',
-    'cloud computing', 'system design', 'version control', 'cross functional',
-    'stakeholder management', 'a/b testing', 'user research', 'sql server',
-    'power bi', 'google analytics', 'node.js', 'next.js', 'react.js', 'vue.js',
-    'tailwind css', 'spring boot', 'react native'
-  ];
+  const Analyzer = window.ResumeAnalyzer;
+  if (!Analyzer) {
+    throw new Error('ResumeAnalyzer module failed to load.');
+  }
 
   const PRESETS = {
     frontend: {
@@ -153,6 +119,19 @@ Requirements:
   const themeToggle = document.getElementById('themeToggle');
   const themeIcon = document.getElementById('themeIcon');
 
+  // Weight controls
+  const wKeyword = document.getElementById('wKeyword');
+  const wContext = document.getElementById('wContext');
+  const wAts = document.getElementById('wAts');
+  const wImpact = document.getElementById('wImpact');
+  const wKeywordVal = document.getElementById('wKeywordVal');
+  const wContextVal = document.getElementById('wContextVal');
+  const wAtsVal = document.getElementById('wAtsVal');
+  const wImpactVal = document.getElementById('wImpactVal');
+  const weightsSummaryText = document.getElementById('weightsSummaryText');
+  const resetWeightsBtn = document.getElementById('resetWeightsBtn');
+
+  // Results elements
   const resultsSection = document.getElementById('resultsSection');
   const gaugeFill = document.getElementById('gaugeFill');
   const scoreValue = document.getElementById('scoreValue');
@@ -167,179 +146,50 @@ Requirements:
   const recommendationsListEl = document.getElementById('recommendationsList');
 
   let lastReport = null;
+  let pdfJsPromise = null;
 
-  function normalizeText(text) {
-    return text
-      .toLowerCase()
-      .replace(/[’']/g, "'")
-      .replace(/[^a-z0-9+#./\s-]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  function tokenize(text) {
-    const normalized = normalizeText(text);
-    if (!normalized) return [];
-    return normalized
-      .split(/\s+/)
-      .map((t) => t.replace(/^[.-]+|[.-]+$/g, ''))
-      .filter((t) => t.length > 1 && !STOPWORDS.has(t) && !/^\d+$/.test(t));
-  }
-
-  function extractKeywords(text) {
-    const normalized = normalizeText(text);
-    const freq = new Map();
-
-    // Capture known multi-word skills first
-    for (const phrase of KNOWN_MULTIWORD_SKILLS) {
-      const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const matches = normalized.match(new RegExp(`\\b${escaped}\\b`, 'g'));
-      if (matches && matches.length > 0) {
-        freq.set(phrase, (freq.get(phrase) || 0) + matches.length * 2);
-      }
-    }
-
-    // Capture unigrams
-    const tokens = tokenize(text);
-    for (const token of tokens) {
-      freq.set(token, (freq.get(token) || 0) + 1);
-    }
-
-    // Sort by frequency then alphabetically, cap at top 35 high-signal terms
-    return Array.from(freq.entries())
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 35)
-      .map(([term]) => term);
-  }
-
-  function cosineSimilarity(tokensA, tokensB) {
-    if (!tokensA.length || !tokensB.length) return 0;
-    const freqA = new Map();
-    const freqB = new Map();
-    for (const t of tokensA) freqA.set(t, (freqA.get(t) || 0) + 1);
-    for (const t of tokensB) freqB.set(t, (freqB.get(t) || 0) + 1);
-
-    let dot = 0;
-    let magA = 0;
-    let magB = 0;
-    for (const [k, v] of freqA) {
-      magA += v * v;
-      if (freqB.has(k)) dot += v * freqB.get(k);
-    }
-    for (const v of freqB.values()) magB += v * v;
-
-    if (magA === 0 || magB === 0) return 0;
-    return dot / (Math.sqrt(magA) * Math.sqrt(magB));
-  }
-
-  function evaluateAtsReadiness(resumeText) {
-    const words = resumeText.trim() ? resumeText.trim().split(/\s+/).length : 0;
-    const hasEmail = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(resumeText);
-    const hasMetrics = /(\d+%|\$\d+|\d+\+|\d+x|\d+\s*(users|customers|hours|days|months|years|projects))/i.test(resumeText);
-    const normalized = normalizeText(resumeText);
-    const verbHits = ACTION_VERBS.filter((v) => new RegExp(`\\b${v}\\b`).test(normalized));
-    const hasSections = /(experience|education|skills|summary|projects)/i.test(resumeText);
-    const goodLength = words >= 150 && words <= 1100;
-
+  function getCustomWeights() {
     return {
-      words,
-      verbHits,
-      checks: [
-        {
-          label: 'Contact email detected',
-          pass: hasEmail,
-          tip: 'Include a professional email address near the top of your resume.'
-        },
-        {
-          label: 'Clear section headings (Experience, Skills, Education)',
-          pass: hasSections,
-          tip: 'Use standard ATS-friendly headings like Experience, Skills, and Education.'
-        },
-        {
-          label: `Quantified achievements & metrics (${hasMetrics ? 'found' : 'none found'})`,
-          pass: hasMetrics,
-          tip: 'Add numbers, percentages, or scale (e.g., "reduced latency by 30%").'
-        },
-        {
-          label: `Strong action verbs (${verbHits.length} found)`,
-          pass: verbHits.length >= 4,
-          tip: 'Start bullet points with strong action verbs like Built, Led, Optimized, or Shipped.'
-        },
-        {
-          label: `Optimal resume length (${words} words)`,
-          pass: goodLength,
-          tip: 'Aim for roughly 250–900 words for a crisp 1–2 page resume.'
-        }
-      ]
+      keyword: Number(wKeyword.value),
+      context: Number(wContext.value),
+      ats: Number(wAts.value),
+      impact: Number(wImpact.value)
     };
   }
 
-  function analyzeMatch(resumeText, jdText) {
-    const jdKeywords = extractKeywords(jdText);
-    const normalizedResume = normalizeText(resumeText);
-    const resumeTokens = tokenize(resumeText);
-    const resumeTokenSet = new Set(resumeTokens);
+  function updateWeightDisplay(recompute = false) {
+    const raw = getCustomWeights();
+    const norm = Analyzer.normalizeWeights(raw).pct;
+    wKeywordVal.textContent = String(raw.keyword);
+    wContextVal.textContent = String(raw.context);
+    wAtsVal.textContent = String(raw.ats);
+    wImpactVal.textContent = String(raw.impact);
+    weightsSummaryText.textContent = `${norm.keyword}% Keywords · ${norm.context}% Context · ${norm.ats}% ATS · ${norm.impact}% Impact`;
 
-    const matched = [];
-    const missing = [];
-
-    for (const kw of jdKeywords) {
-      const found = kw.includes(' ')
-        ? normalizedResume.includes(kw)
-        : resumeTokenSet.has(kw) || normalizedResume.includes(kw);
-      if (found) matched.push(kw);
-      else missing.push(kw);
+    if (recompute && lastReport && resumeInput.value.trim() && jdInput.value.trim()) {
+      renderResults(Analyzer.analyzeMatch(resumeInput.value, jdInput.value, raw), false);
     }
+  }
 
-    const keywordScore = jdKeywords.length
-      ? Math.round((matched.length / jdKeywords.length) * 100)
-      : 0;
-
-    const jdTokens = tokenize(jdText);
-    const similarityRaw = cosineSimilarity(resumeTokens, jdTokens);
-    // Scale cosine similarity into a 0-100 intuitive score
-    const contextScore = Math.min(100, Math.round(similarityRaw * 165));
-
-    const ats = evaluateAtsReadiness(resumeText);
-    const passedChecks = ats.checks.filter((c) => c.pass).length;
-    const atsScore = Math.round((passedChecks / ats.checks.length) * 100);
-
-    const impactScore = Math.min(
-      100,
-      Math.round((ats.verbHits.length / 6) * 60 + (ats.checks[2].pass ? 40 : 0))
-    );
-
-    const overall = Math.round(
-      keywordScore * 0.5 +
-      contextScore * 0.25 +
-      atsScore * 0.15 +
-      impactScore * 0.1
-    );
-
-    const recommendations = [];
-    if (missing.length > 0) {
-      recommendations.push(
-        `Incorporate high-priority missing keywords naturally where accurate: ${missing.slice(0, 6).join(', ')}.`
-      );
+  async function extractPdfText(file) {
+    if (!pdfJsPromise) {
+      pdfJsPromise = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.min.mjs').then((pdfjs) => {
+        pdfjs.GlobalWorkerOptions.workerSrc =
+          'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.worker.min.mjs';
+        return pdfjs;
+      });
     }
-    for (const check of ats.checks) {
-      if (!check.pass) recommendations.push(check.tip);
+    const pdfjs = await pdfJsPromise;
+    const buffer = await file.arrayBuffer();
+    const pdf = await pdfjs.getDocument({ data: buffer }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const strings = content.items.map((item) => ('str' in item ? item.str : ''));
+      pages.push(strings.join(' '));
     }
-    if (overall >= 75 && recommendations.length === 0) {
-      recommendations.push('Strong alignment! Tailor your top 2–3 summary bullets to mirror the exact phrasing of the job title.');
-    }
-
-    return {
-      overall,
-      keywordScore,
-      contextScore,
-      atsScore,
-      impactScore,
-      matched,
-      missing,
-      ats,
-      recommendations
-    };
+    return { text: pages.join('\n\n'), numPages: pdf.numPages };
   }
 
   function getScoreMeta(score) {
@@ -364,12 +214,20 @@ Requirements:
     };
   }
 
-  function renderResults(report) {
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderResults(report, shouldScroll = true) {
     lastReport = report;
     resultsSection.classList.remove('hidden');
     exportBtn.disabled = false;
 
-    const circumference = 2 * Math.PI * 66; // 414.69
+    const circumference = 2 * Math.PI * 66;
     const offset = circumference - (report.overall / 100) * circumference;
     const meta = getScoreMeta(report.overall);
 
@@ -382,22 +240,22 @@ Requirements:
 
     const metrics = [
       {
-        name: 'Keyword & Skill Coverage (50% weight)',
+        name: `Keyword & Skill Coverage (${report.weights.keyword}% weight)`,
         value: report.keywordScore,
         detail: `${report.matched.length} of ${report.matched.length + report.missing.length} extracted JD keywords matched`
       },
       {
-        name: 'Contextual Relevance (25% weight)',
+        name: `Contextual Relevance (${report.weights.context}% weight)`,
         value: report.contextScore,
         detail: 'Overall vocabulary & topic overlap with the job description'
       },
       {
-        name: 'ATS Readiness (15% weight)',
+        name: `ATS Readiness (${report.weights.ats}% weight)`,
         value: report.atsScore,
         detail: `${report.ats.checks.filter((c) => c.pass).length} of ${report.ats.checks.length} formatting & structure checks passed`
       },
       {
-        name: 'Action Verbs & Impact (10% weight)',
+        name: `Action Verbs & Impact (${report.weights.impact}% weight)`,
         value: report.impactScore,
         detail: `${report.ats.verbHits.length} strong action verbs detected`
       }
@@ -444,21 +302,15 @@ Requirements:
       .map((r) => `<li><span class="check-icon">→</span><span>${escapeHtml(r)}</span></li>`)
       .join('');
 
-    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (shouldScroll) {
+      resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
-  function escapeHtml(str) {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function updateWordCount(textarea, targetEl) {
+  function updateWordCount(textarea, targetEl, suffix = '') {
     const text = textarea.value.trim();
     const count = text ? text.split(/\s+/).length : 0;
-    targetEl.textContent = `${count} word${count === 1 ? '' : 's'}`;
+    targetEl.textContent = `${count} word${count === 1 ? '' : 's'}${suffix}`;
   }
 
   function exportMarkdownReport() {
@@ -467,10 +319,10 @@ Requirements:
       '# Resume Match Analysis Report',
       '',
       `- **Overall Match Score:** ${lastReport.overall}% (${getScoreMeta(lastReport.overall).label})`,
-      `- **Keyword Coverage:** ${lastReport.keywordScore}%`,
-      `- **Contextual Relevance:** ${lastReport.contextScore}%`,
-      `- **ATS Readiness:** ${lastReport.atsScore}%`,
-      `- **Action Verbs & Impact:** ${lastReport.impactScore}%`,
+      `- **Keyword Coverage (${lastReport.weights.keyword}%):** ${lastReport.keywordScore}%`,
+      `- **Contextual Relevance (${lastReport.weights.context}%):** ${lastReport.contextScore}%`,
+      `- **ATS Readiness (${lastReport.weights.ats}%):** ${lastReport.atsScore}%`,
+      `- **Action Verbs & Impact (${lastReport.weights.impact}%):** ${lastReport.impactScore}%`,
       '',
       `## Matched Keywords (${lastReport.matched.length})`,
       lastReport.matched.length ? lastReport.matched.map((k) => `- ${k}`).join('\n') : '_None_',
@@ -496,9 +348,23 @@ Requirements:
   resumeInput.addEventListener('input', () => updateWordCount(resumeInput, resumeStats));
   jdInput.addEventListener('input', () => updateWordCount(jdInput, jdStats));
 
-  resumeFile.addEventListener('change', (e) => {
+  resumeFile.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf') {
+      resumeStats.textContent = 'Parsing PDF…';
+      try {
+        const { text, numPages } = await extractPdfText(file);
+        resumeInput.value = text;
+        updateWordCount(resumeInput, resumeStats, ` (${numPages} PDF page${numPages === 1 ? '' : 's'})`);
+      } catch (err) {
+        resumeStats.textContent = 'PDF parse failed';
+        alert('Could not parse this PDF in the browser (check your internet connection for PDF.js or paste the text directly).');
+      }
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       resumeInput.value = String(reader.result || '');
@@ -509,6 +375,7 @@ Requirements:
 
   clearResume.addEventListener('click', () => {
     resumeInput.value = '';
+    resumeFile.value = '';
     updateWordCount(resumeInput, resumeStats);
   });
 
@@ -524,7 +391,19 @@ Requirements:
     jdInput.value = PRESETS[key].jd;
     updateWordCount(resumeInput, resumeStats);
     updateWordCount(jdInput, jdStats);
-    renderResults(analyzeMatch(resumeInput.value, jdInput.value));
+    renderResults(Analyzer.analyzeMatch(resumeInput.value, jdInput.value, getCustomWeights()));
+  });
+
+  [wKeyword, wContext, wAts, wImpact].forEach((slider) => {
+    slider.addEventListener('input', () => updateWeightDisplay(true));
+  });
+
+  resetWeightsBtn.addEventListener('click', () => {
+    wKeyword.value = String(Analyzer.DEFAULT_WEIGHTS.keyword);
+    wContext.value = String(Analyzer.DEFAULT_WEIGHTS.context);
+    wAts.value = String(Analyzer.DEFAULT_WEIGHTS.ats);
+    wImpact.value = String(Analyzer.DEFAULT_WEIGHTS.impact);
+    updateWeightDisplay(true);
   });
 
   analyzeBtn.addEventListener('click', () => {
@@ -534,7 +413,7 @@ Requirements:
       alert('Please paste both your resume and a job description (or choose a Sample Preset above).');
       return;
     }
-    renderResults(analyzeMatch(resume, jd));
+    renderResults(Analyzer.analyzeMatch(resume, jd, getCustomWeights()));
   });
 
   exportBtn.addEventListener('click', exportMarkdownReport);
@@ -547,10 +426,11 @@ Requirements:
     localStorage.setItem('rma-theme', next);
   });
 
-  // Restore saved theme
   const savedTheme = localStorage.getItem('rma-theme');
   if (savedTheme === 'light' || savedTheme === 'dark') {
     document.documentElement.setAttribute('data-theme', savedTheme);
     themeIcon.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
   }
+
+  updateWeightDisplay(false);
 })();
